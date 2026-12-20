@@ -1,0 +1,189 @@
+"use client";
+
+import { Loader2, RefreshCw, RotateCcw } from "lucide-react";
+import { useState } from "react";
+import type { OrderSummary } from "@/lib/validators/order";
+
+const bdtFormatter = new Intl.NumberFormat("en-BD", {
+  style: "currency",
+  currency: "BDT",
+  maximumFractionDigits: 0,
+});
+
+const timeFormatter = new Intl.DateTimeFormat("en-BD", {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  day: "2-digit",
+  month: "short",
+});
+
+interface RecentOrdersProps {
+  orders: OrderSummary[];
+  totalOrdersCount: number;
+  stockRemaining: number;
+  databaseConnected: boolean;
+  isRefreshing: boolean;
+  onRefresh: () => Promise<void> | void;
+  onRestockSuccess: () => Promise<void> | void;
+}
+
+export function RecentOrders({
+  orders,
+  totalOrdersCount,
+  stockRemaining,
+  databaseConnected,
+  isRefreshing,
+  onRefresh,
+  onRestockSuccess,
+}: RecentOrdersProps) {
+  const [isRestocking, setIsRestocking] = useState(false);
+
+  async function handleResetStock() {
+    if (isRestocking || !databaseConnected) return;
+    setIsRestocking(true);
+    try {
+      const res = await fetch("/api/demo/reset-stock", { method: "POST" });
+      if (res.ok) {
+        await onRestockSuccess();
+      }
+    } finally {
+      setIsRestocking(false);
+    }
+  }
+
+  return (
+    <section
+      aria-labelledby="recent-orders-heading"
+      className="flex h-full flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-6 sm:p-7"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--color-border)] pb-5">
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--color-muted)]">
+            Database Records
+          </p>
+          <div className="mt-1 flex items-baseline gap-2.5">
+            <h3
+              id="recent-orders-heading"
+              className="font-display text-lg font-bold text-[var(--color-text)]"
+            >
+              Recent Orders
+            </h3>
+            <span className="font-mono text-xs text-[var(--color-muted)]">
+              ({totalOrdersCount} total)
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={!databaseConnected || isRestocking}
+            onClick={handleResetStock}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] transition-colors duration-150 ease-out hover:border-[var(--color-text)] disabled:opacity-50"
+          >
+            {isRestocking ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <RotateCcw className="h-3.5 w-3.5" />
+            )}
+            <span>Restock ({stockRemaining}/25)</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!databaseConnected || isRefreshing}
+            onClick={() => onRefresh()}
+            aria-label="Refresh recent orders"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] transition-colors duration-150 ease-out hover:border-[var(--color-text)] disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+            />
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      {orders.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center py-14 text-center">
+          <p className="text-sm font-semibold text-[var(--color-text)]">
+            No orders recorded yet
+          </p>
+          <p className="mt-1 max-w-xs text-xs leading-relaxed text-[var(--color-muted)]">
+            Complete a checkout above or run a 5-request parallel burst on the
+            left to inspect persisted PostgreSQL rows.
+          </p>
+        </div>
+      ) : (
+        <div
+          tabIndex={0}
+          role="region"
+          aria-labelledby="orders-table-caption"
+          className="orders-table-container mt-4 overflow-auto"
+        >
+          <table className="orders-table w-full text-left text-sm">
+            <caption id="orders-table-caption" className="sr-only">
+              Recent shoe orders saved in PostgreSQL
+            </caption>
+            <thead>
+              <tr className="border-b border-[var(--color-border)] bg-[var(--color-card)] text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+                <th scope="col" className="py-2.5 pr-3">
+                  Order
+                </th>
+                <th scope="col" className="px-3 py-2.5">
+                  Customer
+                </th>
+                <th scope="col" className="px-3 py-2.5">
+                  Spec
+                </th>
+                <th scope="col" className="px-3 py-2.5">
+                  Total
+                </th>
+                <th scope="col" className="px-3 py-2.5">
+                  Key
+                </th>
+                <th scope="col" className="py-2.5 pl-3 text-right">
+                  Placed
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--color-border)]">
+              {orders.map((order) => (
+                <tr
+                  key={order.id}
+                  className="transition-colors duration-150 ease-out hover:bg-[var(--color-bg)]/70"
+                >
+                  <th
+                    scope="row"
+                    className="whitespace-nowrap py-3.5 pr-3 font-mono text-xs font-semibold text-[var(--color-text)]"
+                  >
+                    {order.orderNumber}
+                  </th>
+                  <td className="whitespace-nowrap px-3 py-3.5 text-xs text-[var(--color-text)]">
+                    <span className="font-medium">{order.customerName}</span>
+                    <span className="ml-1.5 font-mono text-[11px] text-[var(--color-muted)]">
+                      {order.customerPhoneMasked}
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3.5 font-mono text-xs text-[var(--color-text)]">
+                    EU {order.size} × {order.quantity}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3.5 font-mono text-xs font-semibold text-[var(--color-text)]">
+                    {bdtFormatter.format(order.totalPriceBdt)}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3.5 font-mono text-[11px] text-[var(--color-muted)]">
+                    {order.idempotencyKeyPreview}
+                  </td>
+                  <td className="whitespace-nowrap py-3.5 pl-3 text-right font-mono text-[11px] text-[var(--color-muted)]">
+                    {timeFormatter.format(new Date(order.createdAt))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

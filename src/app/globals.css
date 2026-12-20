@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+:root {
+  --color-text: #111214;
+  --color-muted: #5b5d62;
+  --color-bg: #f6f6f4;
+  --color-surface: #ecece8;
+  --color-card: #ffffff;
+  --color-primary: #141518;
+  --color-on-primary: #ffffff;
+  --color-accent: #b93815;
+  --color-border: #e2e2dc;
+  --color-input-border: #8c8c84;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.font-display {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+  letter-spacing: -0.03em;
+}
+
+.font-mono {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.orders-table-container {
+  container-type: inline-size;
+  max-block-size: min(460px, 75vh);
+}
+
+.orders-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+@container (width < 600px) {
+  .orders-table,
+  .orders-table thead,
+  .orders-table tbody,
+  .orders-table tr,
+  .orders-table th,
+  .orders-table td {
+    display: block;
+  }
+
+  .orders-table thead {
+    display: none;
+  }
+
+  .orders-table tbody tr {
+    margin-block-end: 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    background: var(--color-bg);
+    padding: 0.65rem 0.75rem;
+  }
+
+  .orders-table tbody th,
+  .orders-table tbody td {
+    padding: 0.25rem 0.25rem;
+    white-space: normal;
+  }
+
+  .orders-table tbody td:nth-child(2)::before {
+    content: "Customer: ";
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+  .orders-table tbody td:nth-child(3)::before {
+    content: "Spec: ";
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+  .orders-table tbody td:nth-child(4)::before {
+    content: "Total: ";
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+  .orders-table tbody td:nth-child(5)::before {
+    content: "Token: ";
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+  .orders-table tbody td:nth-child(6)::before {
+    content: "Placed: ";
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
