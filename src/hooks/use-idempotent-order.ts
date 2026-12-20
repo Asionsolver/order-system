@@ -7,12 +7,8 @@ import {
   type PlaceOrderResult,
 } from "@/lib/validators/order";
 
-const STORAGE_KEY = "active_order_attempt_v1";
-
-interface StoredAttempt {
-  key: string;
-  fingerprint: string;
-}
+const STORAGE_KEY = "order_idempotency_keys_v2";
+const MAX_STORED_KEYS = 10;
 
 export type OrderPhase =
   | "idle"
@@ -39,6 +35,18 @@ function buildDraftFingerprint(draft: {
   ].join("|");
 }
 
+function isDraftComplete(draft: {
+  customerName: string;
+  customerPhone: string;
+  shippingAddress: string;
+}): boolean {
+  return Boolean(
+    draft.customerName.trim() &&
+      draft.customerPhone.trim() &&
+      draft.shippingAddress.trim(),
+  );
+}
+
 function generateUuid(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
@@ -46,29 +54,42 @@ function generateUuid(): string {
   return `idem-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
-function readStoredAttempt(): StoredAttempt | null {
-  if (typeof window === "undefined") return null;
+function readStoredKeyMap(): Record<string, string> {
+  if (typeof window === "undefined") return {};
   try {
     const raw = window.sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredAttempt>;
-    if (typeof parsed.key === "string" && typeof parsed.fingerprint === "string") {
-      return { key: parsed.key, fingerprint: parsed.fingerprint };
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {};
     }
-    return null;
+    const result: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof v === "string" && v.length >= 12) {
+        result[k] = v;
+      }
+    }
+    return result;
   } catch {
-    return null;
+    return {};
   }
 }
 
-function writeStoredAttempt(attempt: StoredAttempt | null): void {
+function saveKeyForFingerprint(fingerprint: string, key: string): void {
   if (typeof window === "undefined") return;
   try {
-    if (!attempt) {
-      window.sessionStorage.removeItem(STORAGE_KEY);
-    } else {
-      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(attempt));
-    }
+    const current = readStoredKeyMap();
+    delete current[fingerprint];
+    current[fingerprint] = key;
+
+    // Keep only the most recent entries so sessionStorage stays small
+    const entries = Object.entries(current);
+    const trimmed =
+      entries.length > MAX_STORED_KEYS
+        ? Object.fromEntries(entries.slice(-MAX_STORED_KEYS))
+        : current;
+
+    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
   } catch {
     // Ignore sessionStorage errors in restricted/private browsing
   }
@@ -96,9 +117,11 @@ export function useIdempotentOrder(params: {
     () => buildDraftFingerprint(draft),
     [draft],
   );
+  const draftComplete = useMemo(() => isDraftComplete(draft), [draft]);
 
   useEffect(() => {
     if (
+      !draftComplete ||
       phase === "submitting" ||
       phase === "awaiting_inflight" ||
       phase === "confirmed"
@@ -106,16 +129,18 @@ export function useIdempotentOrder(params: {
       return;
     }
 
-    const stored = readStoredAttempt();
-    if (stored && stored.fingerprint === draftFingerprint) {
-      setActiveKey(stored.key);
+    // Reuse saved key for this exact form fingerprint across page refreshes
+    const keyMap = readStoredKeyMap();
+    const existingKey = keyMap[draftFingerprint];
+    if (existingKey) {
+      setActiveKey(existingKey);
       return;
     }
 
     const freshKey = generateUuid();
     setActiveKey(freshKey);
-    writeStoredAttempt({ key: freshKey, fingerprint: draftFingerprint });
-  }, [draftFingerprint, phase]);
+    saveKeyForFingerprint(draftFingerprint, freshKey);
+  }, [draftComplete, draftFingerprint, phase]);
 
   const pollInFlightOrder = useCallback(
     async (keyToPoll: string): Promise<PlaceOrderResult | null> => {
@@ -169,14 +194,11 @@ export function useIdempotentOrder(params: {
       setPhase("submitting");
 
       const fingerprint = buildDraftFingerprint(validatedPayload);
-      const stored = readStoredAttempt();
-      const keyForRequest =
-        stored && stored.fingerprint === fingerprint
-          ? stored.key
-          : activeKey || generateUuid();
+      const keyMap = readStoredKeyMap();
+      const keyForRequest = keyMap[fingerprint] || generateUuid();
 
       setActiveKey(keyForRequest);
-      writeStoredAttempt({ key: keyForRequest, fingerprint });
+      saveKeyForFingerprint(fingerprint, keyForRequest);
 
       try {
         const headers: Record<string, string> = {
@@ -208,7 +230,9 @@ export function useIdempotentOrder(params: {
         };
 
         if (response.ok && json.success && json.data) {
-          writeStoredAttempt(null);
+          // Keep the key mapped to this fingerprint so an accidental page refresh + resubmit
+          // replays the same order until the user explicitly clicks "Place Another Order".
+          saveKeyForFingerprint(fingerprint, keyForRequest);
           setLastResult(json.data);
           setAllowImmediateRepeat(false);
           setPhase("confirmed");
@@ -220,7 +244,7 @@ export function useIdempotentOrder(params: {
           setPhase("awaiting_inflight");
           const polledResult = await pollInFlightOrder(keyForRequest);
           if (polledResult) {
-            writeStoredAttempt(null);
+            saveKeyForFingerprint(fingerprint, keyForRequest);
             setLastResult(polledResult);
             setAllowImmediateRepeat(false);
             setPhase("confirmed");
@@ -236,7 +260,7 @@ export function useIdempotentOrder(params: {
         if (response.status === 422) {
           const rotated = generateUuid();
           setActiveKey(rotated);
-          writeStoredAttempt({ key: rotated, fingerprint });
+          saveKeyForFingerprint(fingerprint, rotated);
         }
 
         setErrorMessage(
@@ -254,7 +278,6 @@ export function useIdempotentOrder(params: {
       }
     },
     [
-      activeKey,
       allowImmediateRepeat,
       onOrderResolved,
       pollInFlightOrder,
@@ -264,7 +287,9 @@ export function useIdempotentOrder(params: {
 
   const startFreshOrderIntent = useCallback(() => {
     const freshKey = generateUuid();
-    writeStoredAttempt({ key: freshKey, fingerprint: draftFingerprint });
+    if (draftComplete) {
+      saveKeyForFingerprint(draftFingerprint, freshKey);
+    }
     setActiveKey(freshKey);
     setLastResult(null);
     setErrorMessage(null);
@@ -272,7 +297,7 @@ export function useIdempotentOrder(params: {
     setBlockedClientClicks(0);
     setAllowImmediateRepeat(true);
     setPhase("idle");
-  }, [draftFingerprint]);
+  }, [draftComplete, draftFingerprint]);
 
   const registerBlockedClick = useCallback(() => {
     setBlockedClientClicks((prev) => prev + 1);
