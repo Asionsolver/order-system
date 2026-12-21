@@ -1,6 +1,7 @@
 import { OrderPage } from "@/components/order-page";
 import { DEFAULT_PRODUCT } from "@/db/seed";
 import { getStorefrontSnapshot } from "@/lib/services/order.service";
+import { getServerViewerHash } from "@/lib/session";
 import type { OrdersPageData } from "@/lib/validators/order";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,8 @@ export default async function HomePage() {
   let connectionError: string | null = null;
 
   try {
-    pageData = await getStorefrontSnapshot();
+    const viewerHash = await getServerViewerHash();
+    pageData = await getStorefrontSnapshot(viewerHash);
   } catch (error) {
     console.error("[HomePage]", error);
     connectionError =

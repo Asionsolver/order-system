@@ -62,6 +62,7 @@ export const orders = pgTable(
     totalPriceBdt: integer("total_price_bdt").notNull(),
     idempotencyKey: varchar("idempotency_key", { length: 128 }).notNull(),
     fingerprintHash: varchar("fingerprint_hash", { length: 64 }).notNull(),
+    viewerHash: varchar("viewer_hash", { length: 64 }),
     status: varchar("status", { length: 24 }).notNull().default("CONFIRMED"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -75,6 +76,7 @@ export const orders = pgTable(
       table.fingerprintHash,
       table.createdAt,
     ),
+    index("orders_viewer_created_idx").on(table.viewerHash, table.createdAt),
     index("orders_created_at_idx").on(table.createdAt),
     check(
       "orders_quantity_bounds",

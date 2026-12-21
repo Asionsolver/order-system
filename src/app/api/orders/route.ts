@@ -5,6 +5,13 @@ import {
   placeOrderIdempotently,
 } from "@/lib/services/order.service";
 import {
+  attachSessionCookie,
+  hashViewerToken,
+  isValidSessionToken,
+  resolveRequestViewerSession,
+  STRIDE_SESSION_COOKIE,
+} from "@/lib/session";
+import {
   createOrderPayloadSchema,
   idempotencyKeyHeaderSchema,
   simulateLatencyHeaderSchema,
@@ -12,9 +19,14 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const snapshot = await getStorefrontSnapshot();
+    const token = request.cookies.get(STRIDE_SESSION_COOKIE)?.value;
+    const viewerHash = isValidSessionToken(token)
+      ? hashViewerToken(token)
+      : null;
+
+    const snapshot = await getStorefrontSnapshot(viewerHash);
     return jsonSuccess(snapshot);
   } catch (error) {
     return jsonError(error);
@@ -57,14 +69,17 @@ export async function POST(request: NextRequest) {
     }
 
     const validatedInput = createOrderPayloadSchema.parse(rawBody);
+    const { viewerHash, freshTokenToSet } =
+      resolveRequestViewerSession(request);
 
     const { httpStatus, result } = await placeOrderIdempotently({
       idempotencyKey,
       input: validatedInput,
+      viewerHash,
       simulateLatencyMs,
     });
 
-    return jsonSuccess(result, {
+    const response = jsonSuccess(result, {
       status: httpStatus,
       headers: {
         "X-Idempotency-Key": idempotencyKey,
@@ -72,6 +87,8 @@ export async function POST(request: NextRequest) {
         "X-Deduplication-Layer": result.deduplicationLayer,
       },
     });
+
+    return attachSessionCookie(response, freshTokenToSet);
   } catch (error) {
     return jsonError(error);
   }

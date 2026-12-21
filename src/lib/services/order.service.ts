@@ -62,7 +62,9 @@ function mapOrderConfirmation(
   };
 }
 
-export async function getStorefrontSnapshot(): Promise<OrdersPageData> {
+export async function getStorefrontSnapshot(
+  viewerHash?: string | null,
+): Promise<OrdersPageData> {
   if (!isDatabaseConfigured()) {
     return {
       databaseConnected: false,
@@ -92,9 +94,26 @@ export async function getStorefrontSnapshot(): Promise<OrdersPageData> {
     product = await ensureDefaultProductSeeded();
   }
 
+  if (!viewerHash) {
+    return {
+      databaseConnected: true,
+      product: mapProduct(product),
+      recentOrders: [],
+      totalOrdersCount: 0,
+    };
+  }
+
   const [recentRows, [totals]] = await Promise.all([
-    db.select().from(orders).orderBy(desc(orders.createdAt)).limit(15),
-    db.select({ total: count() }).from(orders),
+    db
+      .select()
+      .from(orders)
+      .where(eq(orders.viewerHash, viewerHash))
+      .orderBy(desc(orders.createdAt))
+      .limit(15),
+    db
+      .select({ total: count() })
+      .from(orders)
+      .where(eq(orders.viewerHash, viewerHash)),
   ]);
 
   return {
@@ -119,13 +138,22 @@ export async function getStorefrontSnapshot(): Promise<OrdersPageData> {
 export async function placeOrderIdempotently(params: {
   idempotencyKey: string;
   input: CreateOrderInput;
+  viewerHash?: string | null;
   simulateLatencyMs?: number;
 }): Promise<{ httpStatus: number; result: PlaceOrderResult }> {
-  const { idempotencyKey, input, simulateLatencyMs = 0 } = params;
+  const {
+    idempotencyKey,
+    input,
+    viewerHash = null,
+    simulateLatencyMs = 0,
+  } = params;
   const db = getDb();
 
   const requestHash = computeRequestHash(input);
-  const fingerprintHash = computeFingerprintHash(input);
+  const fingerprintHash = computeFingerprintHash({
+    ...input,
+    viewerHash,
+  });
   const now = new Date();
   const lockedUntil = new Date(now.getTime() + LOCK_LEASE_MS);
   const expiresAt = new Date(now.getTime() + IDEMPOTENCY_TTL_MS);
@@ -374,6 +402,7 @@ export async function placeOrderIdempotently(params: {
           totalPriceBdt,
           idempotencyKey,
           fingerprintHash,
+          viewerHash,
           status: "CONFIRMED",
         })
         .returning();

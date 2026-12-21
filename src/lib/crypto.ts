@@ -47,6 +47,7 @@ export function computeFingerprintHash(payload: {
   size: string;
   quantity: number;
   customerPhone: string;
+  viewerHash?: string | null;
 }): string {
   return sha256Hex(
     canonicalStringify({
@@ -54,6 +55,7 @@ export function computeFingerprintHash(payload: {
       size: payload.size.trim(),
       quantity: payload.quantity,
       customerPhone: payload.customerPhone.trim(),
+      viewerScope: payload.viewerHash ?? "anonymous",
     }),
   );
 }

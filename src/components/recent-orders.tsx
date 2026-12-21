@@ -56,17 +56,17 @@ export const RecentOrders = memo(function RecentOrders({
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--color-border)] pb-5">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--color-muted)]">
-            Database Records
+            Your Session
           </p>
           <div className="mt-1 flex items-baseline gap-2.5">
             <h3
               id="recent-orders-heading"
               className="font-display text-lg font-bold text-[var(--color-text)]"
             >
-              Recent Orders
+              Your Orders
             </h3>
             <span className="font-mono text-xs text-[var(--color-muted)]">
-              ({totalOrdersCount} total)
+              ({totalOrdersCount} in this browser)
             </span>
           </div>
         </div>
@@ -122,11 +122,11 @@ export const RecentOrders = memo(function RecentOrders({
           </div>
 
           <h4 className="font-display text-sm font-bold text-[var(--color-text)]">
-            No orders yet
+            No orders in this session yet
           </h4>
           <p className="mt-1 max-w-[280px] text-xs leading-relaxed text-[var(--color-muted)]">
-            Place an order above or run a parallel test on the left to see saved
-            records here.
+            Orders placed from your browser appear here privately and are hidden
+            from other visitors.
           </p>
 
           <button

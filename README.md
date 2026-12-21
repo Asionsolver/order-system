@@ -23,6 +23,7 @@ When a customer submits an order over a slow connection, they often tap the orde
 - **Cached response replay & stale lock recovery:** Completed keys return the saved order (`200 OK`) without creating another row or deducting stock twice. A 30-second `locked_until` lease allows safe recovery if a serverless worker crashes mid-request.
 - **Multi-tab / distinct-key burst guard:** Inside the order transaction, `pg_advisory_xact_lock(hashtext(fingerprint))` serializes concurrent requests from the same customer phone + product + size + quantity and blocks accidental duplicates within a 15-second window (unless the user explicitly clicks "Place Another Order").
 - **Atomic stock & server-side pricing:** Stock is decremented with `WHERE stock >= quantity` (`CHECK (stock >= 0)`), and totals are calculated strictly from database prices.
+- **Browser-scoped guest privacy (`HttpOnly` cookie):** Middleware issues an automatic `HttpOnly` session cookie (`stride_sid`) and stores only its SHA-256 `viewer_hash` on orders, so visitors only see orders placed from their own browser session without needing an account.
 
 ## Tech Stack
 
