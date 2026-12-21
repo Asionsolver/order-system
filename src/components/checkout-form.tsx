@@ -1,16 +1,10 @@
 "use client";
 
-import {
-  AlertCircle,
-  Check,
-  Loader2,
-  Minus,
-  Plus,
-  RotateCcw,
-  ShieldCheck,
-} from "lucide-react";
-import Image from "next/image";
-import { type FormEvent, useRef, useState } from "react";
+import { AlertCircle, Loader2, Minus, Plus } from "lucide-react";
+import { type FormEvent, useCallback, useMemo, useRef, useState } from "react";
+import type { ZodError } from "zod";
+import { OrderConfirmationCard } from "@/components/order-confirmation-card";
+import { ProductGallery } from "@/components/product-gallery";
 import { useIdempotentOrder } from "@/hooks/use-idempotent-order";
 import {
   ALLOWED_SHOE_SIZES,
@@ -27,6 +21,14 @@ const bdtFormatter = new Intl.NumberFormat("en-BD", {
   currency: "BDT",
   maximumFractionDigits: 0,
 });
+
+const SAMPLE_CUSTOMER = {
+  customerName: "Tanvir Ahmed",
+  customerPhone: "01712345678",
+  shippingAddress: "House 14, Road 7, Dhanmondi, Dhaka 1205",
+} as const;
+
+type ValidatedTextField = "customerName" | "customerPhone" | "shippingAddress";
 
 export interface CheckoutDraftState {
   size: ShoeSize;
@@ -45,6 +47,17 @@ interface CheckoutFormProps {
   onOrderResolved: (result: PlaceOrderResult) => Promise<void> | void;
 }
 
+function extractFieldErrors(error: ZodError): Record<string, string> {
+  const nextErrors: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const field = String(issue.path[0] ?? "form");
+    if (!nextErrors[field]) {
+      nextErrors[field] = issue.message;
+    }
+  }
+  return nextErrors;
+}
+
 export function CheckoutForm({
   product,
   databaseConnected,
@@ -53,21 +66,31 @@ export function CheckoutForm({
   onDraftChange,
   onOrderResolved,
 }: CheckoutFormProps) {
-  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [touched, setTouched] = useState<Partial<Record<ValidatedTextField, boolean>>>({});
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
 
   const nameInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
   const addressInputRef = useRef<HTMLTextAreaElement>(null);
 
-  const fullDraft: Omit<CreateOrderInput, "confirmRepeatOrder"> = {
-    productSlug: product.slug,
-    size: draft.size,
-    quantity: draft.quantity,
-    customerName: draft.customerName,
-    customerPhone: draft.customerPhone,
-    shippingAddress: draft.shippingAddress,
-  };
+  const fullDraft = useMemo<Omit<CreateOrderInput, "confirmRepeatOrder">>(
+    () => ({
+      productSlug: product.slug,
+      size: draft.size,
+      quantity: draft.quantity,
+      customerName: draft.customerName,
+      customerPhone: draft.customerPhone,
+      shippingAddress: draft.shippingAddress,
+    }),
+    [
+      product.slug,
+      draft.size,
+      draft.quantity,
+      draft.customerName,
+      draft.customerPhone,
+      draft.shippingAddress,
+    ],
+  );
 
   const {
     phase,
@@ -87,71 +110,56 @@ export function CheckoutForm({
   const mergedErrors = { ...serverFieldErrors, ...clientErrors };
   const totalAmountBdt = product.priceBdt * draft.quantity;
 
-  function validateSingleField(
-    field: "customerName" | "customerPhone" | "shippingAddress",
-    candidateDraft: CheckoutDraftState,
-  ) {
-    const parsed = createOrderPayloadSchema.safeParse({
-      productSlug: product.slug,
-      ...candidateDraft,
-    });
+  const showNameError = Boolean(touched.customerName && mergedErrors.customerName);
+  const showPhoneError = Boolean(touched.customerPhone && mergedErrors.customerPhone);
+  const showAddressError = Boolean(
+    touched.shippingAddress && mergedErrors.shippingAddress,
+  );
 
-    if (parsed.success) {
+  const handleBlur = useCallback(
+    (field: ValidatedTextField) => {
+      setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
+
+      const parsed = createOrderPayloadSchema.safeParse(fullDraft);
+      const fieldError = parsed.success
+        ? undefined
+        : parsed.error.issues.find((issue) => issue.path[0] === field)?.message;
+
       setClientErrors((prev) => {
+        if (!fieldError && !(field in prev)) return prev;
+        if (fieldError && prev[field] === fieldError) return prev;
+        const next = { ...prev };
+        if (fieldError) {
+          next[field] = fieldError;
+        } else {
+          delete next[field];
+        }
+        return next;
+      });
+    },
+    [fullDraft],
+  );
+
+  const updateField = useCallback(
+    <K extends keyof CheckoutDraftState>(
+      field: K,
+      value: CheckoutDraftState[K],
+    ) => {
+      onDraftChange({ ...draft, [field]: value });
+      setClientErrors((prev) => {
+        if (!(field in prev)) return prev;
         const next = { ...prev };
         delete next[field];
         return next;
       });
-      return;
-    }
+    },
+    [draft, onDraftChange],
+  );
 
-    const matchingIssue = parsed.error.issues.find(
-      (issue) => issue.path[0] === field,
-    );
-
-    setClientErrors((prev) => {
-      const next = { ...prev };
-      if (matchingIssue) {
-        next[field] = matchingIssue.message;
-      } else {
-        delete next[field];
-      }
-      return next;
-    });
-  }
-
-  function handleBlur(
-    field: "customerName" | "customerPhone" | "shippingAddress",
-  ) {
-    setTouched((prev) => ({ ...prev, [field]: true }));
-    validateSingleField(field, draft);
-  }
-
-  function updateField<K extends keyof CheckoutDraftState>(
-    field: K,
-    value: CheckoutDraftState[K],
-  ) {
-    const next = { ...draft, [field]: value };
-    onDraftChange(next);
-
-    if (clientErrors[field]) {
-      setClientErrors((prev) => {
-        const copy = { ...prev };
-        delete copy[field];
-        return copy;
-      });
-    }
-  }
-
-  function fillSampleCustomer() {
-    onDraftChange({
-      ...draft,
-      customerName: "Tanvir Ahmed",
-      customerPhone: "01712345678",
-      shippingAddress: "House 14, Road 7, Dhanmondi, Dhaka 1205",
-    });
+  const fillSampleCustomer = useCallback(() => {
+    onDraftChange({ ...draft, ...SAMPLE_CUSTOMER });
     setClientErrors({});
-  }
+  }, [draft, onDraftChange]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -163,13 +171,7 @@ export function CheckoutForm({
 
     const parsed = createOrderPayloadSchema.safeParse(fullDraft);
     if (!parsed.success) {
-      const nextErrors: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
-        const field = String(issue.path[0] ?? "form");
-        if (!nextErrors[field]) {
-          nextErrors[field] = issue.message;
-        }
-      }
+      const nextErrors = extractFieldErrors(parsed.error);
       setClientErrors(nextErrors);
       setTouched({
         customerName: true,
@@ -187,9 +189,14 @@ export function CheckoutForm({
       return;
     }
 
-    const { confirmRepeatOrder: _ignored, ...cleanPayload } = parsed.data;
-    void _ignored;
-    await submitOrder(cleanPayload);
+    await submitOrder({
+      productSlug: parsed.data.productSlug,
+      size: parsed.data.size,
+      quantity: parsed.data.quantity,
+      customerName: parsed.data.customerName,
+      customerPhone: parsed.data.customerPhone,
+      shippingAddress: parsed.data.shippingAddress,
+    });
   }
 
   return (
@@ -197,70 +204,8 @@ export function CheckoutForm({
       aria-labelledby="product-heading"
       className="grid items-start gap-10 lg:grid-cols-12 lg:gap-14 xl:gap-16"
     >
-      {/* Left Column: Sticky Editorial Product Gallery Pedestal */}
-      <div className="lg:sticky lg:top-24 lg:col-span-6">
-        <div className="overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 sm:p-10">
-          <div className="flex items-center justify-between gap-3 text-[11px] font-medium uppercase tracking-[0.16em] text-[var(--color-muted)]">
-            <span>Road Series 01 / Chalk &amp; Obsidian</span>
-            <span className="inline-flex items-center gap-1.5 font-mono">
-              <span
-                aria-hidden="true"
-                className={`h-1.5 w-1.5 rounded-full ${
-                  product.stock > 0 ? "bg-[#15803d]" : "bg-[#b93815]"
-                }`}
-              />
-              {product.stock > 0 ? `${product.stock} in stock` : "Sold out"}
-            </span>
-          </div>
+      <ProductGallery name={product.name} stock={product.stock} />
 
-          <div className="my-5 overflow-hidden rounded-xl sm:my-6">
-            <Image
-              src="/images/stride-runner.png"
-              alt="Dhaka Stride Runner shoe in chalk mesh with sculpted cushioned midsole"
-              width={1200}
-              height={900}
-              priority
-              sizes="(min-width: 1024px) 48vw, 92vw"
-              className="aspect-[4/3] h-auto w-full object-cover"
-            />
-          </div>
-
-          <dl className="grid grid-cols-3 divide-x divide-[var(--color-border)] border-t border-[var(--color-border)] pt-5 text-xs">
-            <div className="pr-3">
-              <dt className="text-[11px] uppercase tracking-wider text-[var(--color-muted)]">
-                Weight
-              </dt>
-              <dd className="mt-1 font-mono font-medium text-[var(--color-text)]">
-                238 g (EU 42)
-              </dd>
-            </div>
-            <div className="px-3">
-              <dt className="text-[11px] uppercase tracking-wider text-[var(--color-muted)]">
-                Midsole Drop
-              </dt>
-              <dd className="mt-1 font-mono font-medium text-[var(--color-text)]">
-                8 mm Stack
-              </dd>
-            </div>
-            <div className="pl-3">
-              <dt className="text-[11px] uppercase tracking-wider text-[var(--color-muted)]">
-                Dispatch
-              </dt>
-              <dd className="mt-1 font-mono font-medium text-[var(--color-text)]">
-                24h Express
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        <p className="mt-4 text-xs leading-relaxed text-[var(--color-muted)]">
-          Complimentary 7-day size exchange across Bangladesh. Every checkout
-          session uses an atomic request key so slow connections or repeated
-          taps never create duplicate orders.
-        </p>
-      </div>
-
-      {/* Right Column: Spacious Express Checkout Canvas */}
       <div className="lg:col-span-6">
         <div className="border-b border-[var(--color-border)] pb-6">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--color-muted)]">
@@ -286,76 +231,10 @@ export function CheckoutForm({
         </div>
 
         {phase === "confirmed" && lastResult ? (
-          <div
-            role="status"
-            aria-live="polite"
-            className="mt-8 rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] p-6 sm:p-8"
-          >
-            <div className="flex items-start gap-3.5">
-              <div
-                className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                  lastResult.replayed
-                    ? "bg-[#fff3ed] text-[var(--color-accent)]"
-                    : "bg-[#ecfdf3] text-[#15803d]"
-                }`}
-              >
-                {lastResult.replayed ? (
-                  <ShieldCheck className="h-5 w-5" />
-                ) : (
-                  <Check className="h-5 w-5" />
-                )}
-              </div>
-
-              <div className="flex-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-display text-xl font-bold text-[var(--color-text)]">
-                    {lastResult.replayed
-                      ? "Duplicate Request Skipped"
-                      : "Order Confirmed"}
-                  </h2>
-                  <span className="rounded-md bg-[var(--color-surface)] px-2.5 py-1 font-mono text-xs font-medium text-[var(--color-text)]">
-                    {lastResult.order.orderNumber}
-                  </span>
-                </div>
-
-                <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-muted)]">
-                  {lastResult.message}
-                </p>
-
-                <dl className="mt-6 grid grid-cols-3 gap-3 border-y border-[var(--color-border)] py-4 text-xs">
-                  <div>
-                    <dt className="text-[var(--color-muted)]">Size</dt>
-                    <dd className="mt-1 font-mono font-semibold text-[var(--color-text)]">
-                      EU {lastResult.order.size}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-[var(--color-muted)]">Quantity</dt>
-                    <dd className="mt-1 font-mono font-semibold text-[var(--color-text)]">
-                      {lastResult.order.quantity} pair(s)
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-[var(--color-muted)]">Total</dt>
-                    <dd className="mt-1 font-mono font-semibold text-[var(--color-text)]">
-                      {bdtFormatter.format(lastResult.order.totalPriceBdt)}
-                    </dd>
-                  </div>
-                </dl>
-
-                <div className="mt-6">
-                  <button
-                    type="button"
-                    onClick={startFreshOrderIntent}
-                    className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[var(--color-text)] bg-[var(--color-card)] px-5 py-2.5 text-sm font-semibold text-[var(--color-text)] transition-colors duration-150 ease-out hover:bg-[var(--color-surface)]"
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                    Place Another Order
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
+          <OrderConfirmationCard
+            result={lastResult}
+            onStartNewOrder={startFreshOrderIntent}
+          />
         ) : (
           <form
             action="/api/orders"
@@ -380,7 +259,6 @@ export function CheckoutForm({
               </div>
             )}
 
-            {/* 1. Tactile 5-Column EU Size Grid */}
             <fieldset>
               <div className="mb-3 flex items-center justify-between">
                 <legend className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-text)]">
@@ -422,7 +300,6 @@ export function CheckoutForm({
               </div>
             </fieldset>
 
-            {/* 2. Quantity & Live Order Total Bar */}
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] px-4 py-3.5">
               <div>
                 <label
@@ -490,7 +367,6 @@ export function CheckoutForm({
               </div>
             </div>
 
-            {/* 3. Shipping Details */}
             <div className="space-y-4 pt-1">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-text)]">
@@ -529,18 +405,14 @@ export function CheckoutForm({
                       updateField("customerName", e.target.value)
                     }
                     onBlur={() => handleBlur("customerName")}
-                    aria-invalid={Boolean(
-                      touched.customerName && mergedErrors.customerName,
-                    )}
+                    aria-invalid={showNameError}
                     aria-describedby={
-                      mergedErrors.customerName
-                        ? "customer-name-error"
-                        : undefined
+                      showNameError ? "customer-name-error" : undefined
                     }
                     placeholder="Tanvir Ahmed"
                     className="min-h-12 rounded-lg border border-[var(--color-input-border)]/70 bg-[var(--color-card)] px-3.5 py-2.5 text-base text-[var(--color-text)] transition-colors duration-150 ease-out placeholder:text-[var(--color-muted)]/60 focus:border-[var(--color-text)] disabled:opacity-60"
                   />
-                  {touched.customerName && mergedErrors.customerName && (
+                  {showNameError && (
                     <p
                       id="customer-name-error"
                       className="text-xs font-medium text-[var(--color-accent)]"
@@ -575,28 +447,23 @@ export function CheckoutForm({
                       updateField("customerPhone", e.target.value)
                     }
                     onBlur={() => handleBlur("customerPhone")}
-                    aria-invalid={Boolean(
-                      touched.customerPhone && mergedErrors.customerPhone,
-                    )}
+                    aria-invalid={showPhoneError}
                     aria-describedby="customer-phone-hint"
                     placeholder="01712345678"
                     className="min-h-12 rounded-lg border border-[var(--color-input-border)]/70 bg-[var(--color-card)] px-3.5 py-2.5 font-mono text-base text-[var(--color-text)] transition-colors duration-150 ease-out placeholder:font-sans placeholder:text-[var(--color-muted)]/60 focus:border-[var(--color-text)] disabled:opacity-60"
                   />
-                  {touched.customerPhone && mergedErrors.customerPhone ? (
-                    <p
-                      id="customer-phone-hint"
-                      className="text-xs font-medium text-[var(--color-accent)]"
-                    >
-                      {mergedErrors.customerPhone}
-                    </p>
-                  ) : (
-                    <p
-                      id="customer-phone-hint"
-                      className="text-[11px] text-[var(--color-muted)]"
-                    >
-                      11 digits (01XXXXXXXXX)
-                    </p>
-                  )}
+                  <p
+                    id="customer-phone-hint"
+                    className={
+                      showPhoneError
+                        ? "text-xs font-medium text-[var(--color-accent)]"
+                        : "text-[11px] text-[var(--color-muted)]"
+                    }
+                  >
+                    {showPhoneError
+                      ? mergedErrors.customerPhone
+                      : "11 digits (01XXXXXXXXX)"}
+                  </p>
                 </div>
               </div>
 
@@ -621,18 +488,14 @@ export function CheckoutForm({
                     updateField("shippingAddress", e.target.value)
                   }
                   onBlur={() => handleBlur("shippingAddress")}
-                  aria-invalid={Boolean(
-                    touched.shippingAddress && mergedErrors.shippingAddress,
-                  )}
+                  aria-invalid={showAddressError}
                   aria-describedby={
-                    mergedErrors.shippingAddress
-                      ? "shipping-address-error"
-                      : undefined
+                    showAddressError ? "shipping-address-error" : undefined
                   }
                   placeholder="House 14, Road 7, Dhanmondi, Dhaka 1205"
                   className="min-h-20 rounded-lg border border-[var(--color-input-border)]/70 bg-[var(--color-card)] px-3.5 py-2.5 text-base text-[var(--color-text)] transition-colors duration-150 ease-out placeholder:text-[var(--color-muted)]/60 focus:border-[var(--color-text)] disabled:opacity-60"
                 />
-                {touched.shippingAddress && mergedErrors.shippingAddress && (
+                {showAddressError && (
                   <p
                     id="shipping-address-error"
                     className="text-xs font-medium text-[var(--color-accent)]"
@@ -643,7 +506,6 @@ export function CheckoutForm({
               </div>
             </div>
 
-            {/* 4. Express Submit CTA */}
             <div className="pt-1">
               <button
                 type="submit"
