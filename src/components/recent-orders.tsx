@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, RefreshCw, RotateCcw } from "lucide-react";
+import { ArrowUp, Loader2, RefreshCw, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import type { OrderSummary } from "@/lib/validators/order";
 
@@ -50,6 +50,12 @@ export function RecentOrders({
     } finally {
       setIsRestocking(false);
     }
+  }
+
+  function scrollToCheckout() {
+    document
+      .getElementById("product-heading")
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   return (
@@ -106,14 +112,39 @@ export function RecentOrders({
       </div>
 
       {orders.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center py-14 text-center">
-          <p className="text-sm font-semibold text-[var(--color-text)]">
-            No orders recorded yet
+        <div className="mt-5 flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg)]/60 px-6 py-10 text-center">
+          {/* Minimal ghost receipt preview */}
+          <div
+            aria-hidden="true"
+            className="mb-5 w-full max-w-[230px] space-y-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] p-3"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <span className="h-2 w-20 rounded-full bg-[var(--color-surface)]" />
+              <span className="h-2 w-10 rounded-full bg-[var(--color-surface)]" />
+            </div>
+            <div className="h-px bg-[var(--color-border)]/70" />
+            <div className="flex items-center justify-between gap-3">
+              <span className="h-2 w-24 rounded-full bg-[var(--color-surface)]" />
+              <span className="h-4 w-12 rounded bg-[var(--color-surface)]/80" />
+            </div>
+          </div>
+
+          <h4 className="font-display text-sm font-bold text-[var(--color-text)]">
+            No orders yet
+          </h4>
+          <p className="mt-1 max-w-[280px] text-xs leading-relaxed text-[var(--color-muted)]">
+            Place an order above or run a parallel test on the left to see saved
+            records here.
           </p>
-          <p className="mt-1 max-w-xs text-xs leading-relaxed text-[var(--color-muted)]">
-            Complete a checkout above or run a 5-request parallel burst on the
-            left to inspect persisted PostgreSQL rows.
-          </p>
+
+          <button
+            type="button"
+            onClick={scrollToCheckout}
+            className="mt-4 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-3.5 py-1.5 text-xs font-medium text-[var(--color-text)] transition-colors duration-150 ease-out hover:border-[var(--color-text)]"
+          >
+            <ArrowUp className="h-3.5 w-3.5" />
+            <span>Go to Checkout</span>
+          </button>
         </div>
       ) : (
         <div
