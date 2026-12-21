@@ -1,22 +1,12 @@
 "use client";
 
 import { ArrowUp, Loader2, RefreshCw, RotateCcw } from "lucide-react";
-import { useState } from "react";
-import type { OrderSummary } from "@/lib/validators/order";
-
-const bdtFormatter = new Intl.NumberFormat("en-BD", {
-  style: "currency",
-  currency: "BDT",
-  maximumFractionDigits: 0,
-});
-
-const timeFormatter = new Intl.DateTimeFormat("en-BD", {
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  day: "2-digit",
-  month: "short",
-});
+import { memo, useState } from "react";
+import { formatBdt, formatOrderTime } from "@/lib/format";
+import {
+  DEFAULT_DEMO_STOCK,
+  type OrderSummary,
+} from "@/lib/validators/order";
 
 interface RecentOrdersProps {
   orders: OrderSummary[];
@@ -28,7 +18,7 @@ interface RecentOrdersProps {
   onRestockSuccess: () => Promise<void> | void;
 }
 
-export function RecentOrders({
+export const RecentOrders = memo(function RecentOrders({
   orders,
   totalOrdersCount,
   stockRemaining,
@@ -93,7 +83,9 @@ export function RecentOrders({
             ) : (
               <RotateCcw className="h-3.5 w-3.5" />
             )}
-            <span>Restock ({stockRemaining}/25)</span>
+            <span>
+              Restock ({stockRemaining}/{DEFAULT_DEMO_STOCK})
+            </span>
           </button>
 
           <button
@@ -208,10 +200,10 @@ export function RecentOrders({
                   </td>
                   <td className="min-w-0 py-3.5 pl-2 text-right align-top">
                     <span className="block whitespace-nowrap font-mono text-xs font-semibold text-[var(--color-text)]">
-                      {bdtFormatter.format(order.totalPriceBdt)}
+                      {formatBdt(order.totalPriceBdt)}
                     </span>
                     <span className="mt-0.5 block truncate font-mono text-[11px] text-[var(--color-muted)]">
-                      {timeFormatter.format(new Date(order.createdAt))}
+                      {formatOrderTime(order.createdAt)}
                     </span>
                   </td>
                 </tr>
@@ -222,4 +214,4 @@ export function RecentOrders({
       )}
     </section>
   );
-}
+});

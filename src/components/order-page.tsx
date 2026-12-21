@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, ArrowDown } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   type CheckoutDraftState,
   CheckoutForm,
@@ -15,17 +15,25 @@ interface OrderPageProps {
   connectionError?: string | null;
 }
 
+const INITIAL_DRAFT: CheckoutDraftState = {
+  size: "42",
+  quantity: 1,
+  customerName: "",
+  customerPhone: "",
+  shippingAddress: "",
+};
+
 export function OrderPage({ initialData, connectionError }: OrderPageProps) {
   const [data, setData] = useState<OrdersPageData>(initialData);
   const [simulatedLatencyMs, setSimulatedLatencyMs] = useState<number>(0);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [draft, setDraft] = useState<CheckoutDraftState>({
-    size: "42",
-    quantity: 1,
-    customerName: "",
-    customerPhone: "",
-    shippingAddress: "",
-  });
+  const [draft, setDraft] = useState<CheckoutDraftState>(INITIAL_DRAFT);
+
+  // Keep a ref synced so DuplicateTestPanel reads the latest draft on click without re-rendering on keystrokes
+  const draftRef = useRef<CheckoutDraftState>(draft);
+  draftRef.current = draft;
+
+  const getDraft = useCallback(() => draftRef.current, []);
 
   const refreshData = useCallback(async () => {
     setIsRefreshing(true);
@@ -167,7 +175,7 @@ export function OrderPage({ initialData, connectionError }: OrderPageProps) {
                   databaseConnected={data.databaseConnected}
                   simulatedLatencyMs={simulatedLatencyMs}
                   onLatencyChange={setSimulatedLatencyMs}
-                  draft={draft}
+                  getDraft={getDraft}
                   onSimulationComplete={refreshData}
                 />
               </div>

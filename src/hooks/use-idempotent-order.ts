@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { generateClientUuid } from "@/lib/format";
 import {
   type CreateOrderInput,
   normalizeBdPhone,
@@ -45,13 +46,6 @@ function isDraftComplete(draft: {
       draft.customerPhone.trim() &&
       draft.shippingAddress.trim(),
   );
-}
-
-function generateUuid(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `idem-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
 function readStoredKeyMap(): Record<string, string> {
@@ -137,7 +131,7 @@ export function useIdempotentOrder(params: {
       return;
     }
 
-    const freshKey = generateUuid();
+    const freshKey = generateClientUuid();
     setActiveKey(freshKey);
     saveKeyForFingerprint(draftFingerprint, freshKey);
   }, [draftComplete, draftFingerprint, phase]);
@@ -195,7 +189,7 @@ export function useIdempotentOrder(params: {
 
       const fingerprint = buildDraftFingerprint(validatedPayload);
       const keyMap = readStoredKeyMap();
-      const keyForRequest = keyMap[fingerprint] || generateUuid();
+      const keyForRequest = keyMap[fingerprint] || generateClientUuid();
 
       setActiveKey(keyForRequest);
       saveKeyForFingerprint(fingerprint, keyForRequest);
@@ -258,7 +252,7 @@ export function useIdempotentOrder(params: {
         }
 
         if (response.status === 422) {
-          const rotated = generateUuid();
+          const rotated = generateClientUuid();
           setActiveKey(rotated);
           saveKeyForFingerprint(fingerprint, rotated);
         }
@@ -286,7 +280,7 @@ export function useIdempotentOrder(params: {
   );
 
   const startFreshOrderIntent = useCallback(() => {
-    const freshKey = generateUuid();
+    const freshKey = generateClientUuid();
     if (draftComplete) {
       saveKeyForFingerprint(draftFingerprint, freshKey);
     }

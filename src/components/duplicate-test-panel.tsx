@@ -1,8 +1,9 @@
 "use client";
 
 import { ArrowUpRight, Check, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { memo, useState } from "react";
 import type { CheckoutDraftState } from "@/components/checkout-form";
+import { generateClientUuid } from "@/lib/format";
 import {
   createOrderPayloadSchema,
   type PlaceOrderResult,
@@ -21,23 +22,16 @@ interface DuplicateTestPanelProps {
   databaseConnected: boolean;
   simulatedLatencyMs: number;
   onLatencyChange: (latencyMs: number) => void;
-  draft: CheckoutDraftState;
+  getDraft: () => CheckoutDraftState;
   onSimulationComplete: () => Promise<void> | void;
 }
 
-function makeUuid(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `sim-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
-}
-
-export function DuplicateTestPanel({
+export const DuplicateTestPanel = memo(function DuplicateTestPanel({
   productSlug,
   databaseConnected,
   simulatedLatencyMs,
   onLatencyChange,
-  draft,
+  getDraft,
   onSimulationComplete,
 }: DuplicateTestPanelProps) {
   const [runningMode, setRunningMode] = useState<
@@ -52,6 +46,7 @@ export function DuplicateTestPanel({
     setRunningMode(mode);
     setLogs([]);
 
+    const draft = getDraft();
     const parsedDraft = createOrderPayloadSchema.safeParse({
       productSlug,
       ...draft,
@@ -85,7 +80,7 @@ export function DuplicateTestPanel({
           }
         : basePayload;
 
-    const sharedKey = makeUuid();
+    const sharedKey = generateClientUuid();
     const requestCount = 5;
 
     setLastModeLabel(
@@ -96,7 +91,7 @@ export function DuplicateTestPanel({
 
     try {
       const promises = Array.from({ length: requestCount }, async (_, idx) => {
-        const key = mode === "same_key" ? sharedKey : makeUuid();
+        const key = mode === "same_key" ? sharedKey : generateClientUuid();
         const startedAt = performance.now();
 
         try {
@@ -348,4 +343,4 @@ export function DuplicateTestPanel({
       )}
     </section>
   );
-}
+});

@@ -4,6 +4,7 @@ export const ALLOWED_SHOE_SIZES = ["40", "41", "42", "43", "44"] as const;
 export type ShoeSize = (typeof ALLOWED_SHOE_SIZES)[number];
 
 export const MAX_ORDER_QUANTITY = 5;
+export const DEFAULT_DEMO_STOCK = 25;
 export const MAX_SIMULATED_LATENCY_MS = 4000;
 export const DUPLICATE_FINGERPRINT_COOLDOWN_SECONDS = 15;
 

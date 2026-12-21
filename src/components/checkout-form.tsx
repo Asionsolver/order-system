@@ -6,6 +6,7 @@ import type { ZodError } from "zod";
 import { OrderConfirmationCard } from "@/components/order-confirmation-card";
 import { ProductGallery } from "@/components/product-gallery";
 import { useIdempotentOrder } from "@/hooks/use-idempotent-order";
+import { formatBdt } from "@/lib/format";
 import {
   ALLOWED_SHOE_SIZES,
   type CreateOrderInput,
@@ -15,12 +16,6 @@ import {
   type Product,
   type ShoeSize,
 } from "@/lib/validators/order";
-
-const bdtFormatter = new Intl.NumberFormat("en-BD", {
-  style: "currency",
-  currency: "BDT",
-  maximumFractionDigits: 0,
-});
 
 const SAMPLE_CUSTOMER = {
   customerName: "Tanvir Ahmed",
@@ -219,7 +214,7 @@ export function CheckoutForm({
           </h1>
           <div className="mt-3 flex flex-wrap items-baseline gap-3">
             <span className="font-mono text-2xl font-semibold text-[var(--color-text)]">
-              {bdtFormatter.format(product.priceBdt)}
+              {formatBdt(product.priceBdt)}
             </span>
             <span className="text-xs text-[var(--color-muted)]">
               Inclusive of VAT · Free courier delivery
@@ -361,7 +356,7 @@ export function CheckoutForm({
                     Subtotal
                   </span>
                   <span className="font-mono text-base font-semibold text-[var(--color-text)]">
-                    {bdtFormatter.format(totalAmountBdt)}
+                    {formatBdt(totalAmountBdt)}
                   </span>
                 </div>
               </div>
@@ -527,7 +522,7 @@ export function CheckoutForm({
                   <span>Sold Out · Replenish stock below</span>
                 ) : (
                   <span>
-                    Place Order · {bdtFormatter.format(totalAmountBdt)}
+                    Place Order · {formatBdt(totalAmountBdt)}
                   </span>
                 )}
               </button>

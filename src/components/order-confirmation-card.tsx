@@ -2,13 +2,8 @@
 
 import { Check, RotateCcw, ShieldCheck } from "lucide-react";
 import { memo } from "react";
+import { formatBdt } from "@/lib/format";
 import type { PlaceOrderResult } from "@/lib/validators/order";
-
-const bdtFormatter = new Intl.NumberFormat("en-BD", {
-  style: "currency",
-  currency: "BDT",
-  maximumFractionDigits: 0,
-});
 
 interface OrderConfirmationCardProps {
   result: PlaceOrderResult;
@@ -72,7 +67,7 @@ export const OrderConfirmationCard = memo(function OrderConfirmationCard({
             <div>
               <dt className="text-[var(--color-muted)]">Total</dt>
               <dd className="mt-1 font-mono font-semibold text-[var(--color-text)]">
-                {bdtFormatter.format(result.order.totalPriceBdt)}
+                {formatBdt(result.order.totalPriceBdt)}
               </dd>
             </div>
           </dl>
