@@ -41,12 +41,36 @@ body {
 
 .orders-table-container {
   container-type: inline-size;
+  max-block-size: 290px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #d4d4ce transparent;
+}
+
+.orders-table-container::-webkit-scrollbar {
+  width: 6px;
+}
+
+.orders-table-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.orders-table-container::-webkit-scrollbar-thumb {
+  background-color: #d4d4ce;
+  border-radius: 9999px;
+}
+
+.orders-table-container::-webkit-scrollbar-thumb:hover {
+  background-color: #a8a8a0;
 }
 
 .orders-table thead {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
+  background-color: var(--color-card);
 }
 
 @container (width < 430px) {

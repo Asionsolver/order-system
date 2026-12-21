@@ -38,10 +38,6 @@ export function RecentOrders({
   onRestockSuccess,
 }: RecentOrdersProps) {
   const [isRestocking, setIsRestocking] = useState(false);
-  const [showAll, setShowAll] = useState(false);
-
-  const visibleOrders = showAll ? orders : orders.slice(0, 6);
-  const hasMoreOrders = orders.length > 6;
 
   async function handleResetStock() {
     if (isRestocking || !databaseConnected) return;
@@ -120,93 +116,78 @@ export function RecentOrders({
           </p>
         </div>
       ) : (
-        <>
-          <div
-            role="region"
-            aria-labelledby="orders-table-caption"
-            className="orders-table-container mt-4"
-          >
-            <table className="orders-table w-full table-fixed text-left text-sm">
-              <caption id="orders-table-caption" className="sr-only">
-                Recent shoe orders saved in PostgreSQL
-              </caption>
-              <thead>
-                <tr className="border-b border-[var(--color-border)] bg-[var(--color-card)] text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
-                  <th scope="col" className="w-[33%] py-2.5 pr-2">
-                    Order
-                  </th>
-                  <th scope="col" className="w-[26%] px-2 py-2.5">
-                    Customer
-                  </th>
-                  <th scope="col" className="w-[16%] px-2 py-2.5">
-                    Item
-                  </th>
-                  <th scope="col" className="w-[25%] py-2.5 pl-2 text-right">
-                    Total
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--color-border)]">
-                {visibleOrders.map((order) => (
-                  <tr
-                    key={order.id}
-                    className="transition-colors duration-150 ease-out hover:bg-[var(--color-bg)]/60"
+        <div
+          tabIndex={0}
+          role="region"
+          aria-labelledby="orders-table-caption"
+          className="orders-table-container mt-4 pr-1"
+        >
+          <table className="orders-table w-full table-fixed text-left text-sm">
+            <caption id="orders-table-caption" className="sr-only">
+              Recent shoe orders saved in PostgreSQL
+            </caption>
+            <thead>
+              <tr className="border-b border-[var(--color-border)] bg-[var(--color-card)] text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+                <th scope="col" className="w-[33%] py-2.5 pr-2">
+                  Order
+                </th>
+                <th scope="col" className="w-[26%] px-2 py-2.5">
+                  Customer
+                </th>
+                <th scope="col" className="w-[16%] px-2 py-2.5">
+                  Item
+                </th>
+                <th scope="col" className="w-[25%] py-2.5 pl-2 text-right">
+                  Total
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--color-border)]">
+              {orders.map((order) => (
+                <tr
+                  key={order.id}
+                  className="transition-colors duration-150 ease-out hover:bg-[var(--color-bg)]/60"
+                >
+                  <th
+                    scope="row"
+                    className="min-w-0 py-3.5 pr-2 align-top font-normal"
                   >
-                    <th
-                      scope="row"
-                      className="min-w-0 py-3.5 pr-2 align-top font-normal"
+                    <span className="block truncate font-mono text-xs font-semibold text-[var(--color-text)]">
+                      {order.orderNumber}
+                    </span>
+                    <span className="mt-0.5 block truncate font-mono text-[11px] text-[var(--color-muted)]">
+                      {order.idempotencyKeyPreview}
+                    </span>
+                  </th>
+                  <td className="min-w-0 px-2 py-3.5 align-top text-xs">
+                    <span
+                      className="block truncate font-medium text-[var(--color-text)]"
+                      title={order.customerName}
                     >
-                      <span className="block truncate font-mono text-xs font-semibold text-[var(--color-text)]">
-                        {order.orderNumber}
-                      </span>
-                      <span className="mt-0.5 block truncate font-mono text-[11px] text-[var(--color-muted)]">
-                        {order.idempotencyKeyPreview}
-                      </span>
-                    </th>
-                    <td className="min-w-0 px-2 py-3.5 align-top text-xs">
-                      <span
-                        className="block truncate font-medium text-[var(--color-text)]"
-                        title={order.customerName}
-                      >
-                        {order.customerName}
-                      </span>
-                      <span className="mt-0.5 block truncate font-mono text-[11px] text-[var(--color-muted)]">
-                        {order.customerPhoneMasked}
-                      </span>
-                    </td>
-                    <td className="px-2 py-3.5 align-top">
-                      <span className="inline-flex whitespace-nowrap rounded-md bg-[var(--color-surface)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--color-text)]">
-                        EU {order.size} × {order.quantity}
-                      </span>
-                    </td>
-                    <td className="min-w-0 py-3.5 pl-2 text-right align-top">
-                      <span className="block whitespace-nowrap font-mono text-xs font-semibold text-[var(--color-text)]">
-                        {bdtFormatter.format(order.totalPriceBdt)}
-                      </span>
-                      <span className="mt-0.5 block truncate font-mono text-[11px] text-[var(--color-muted)]">
-                        {timeFormatter.format(new Date(order.createdAt))}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {hasMoreOrders && (
-            <div className="mt-4 border-t border-[var(--color-border)] pt-3 text-center">
-              <button
-                type="button"
-                onClick={() => setShowAll((prev) => !prev)}
-                className="text-xs font-medium text-[var(--color-muted)] underline underline-offset-4 transition-colors duration-150 ease-out hover:text-[var(--color-text)]"
-              >
-                {showAll
-                  ? "Show fewer orders"
-                  : `Show all ${orders.length} recent orders`}
-              </button>
-            </div>
-          )}
-        </>
+                      {order.customerName}
+                    </span>
+                    <span className="mt-0.5 block truncate font-mono text-[11px] text-[var(--color-muted)]">
+                      {order.customerPhoneMasked}
+                    </span>
+                  </td>
+                  <td className="px-2 py-3.5 align-top">
+                    <span className="inline-flex whitespace-nowrap rounded-md bg-[var(--color-surface)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--color-text)]">
+                      EU {order.size} × {order.quantity}
+                    </span>
+                  </td>
+                  <td className="min-w-0 py-3.5 pl-2 text-right align-top">
+                    <span className="block whitespace-nowrap font-mono text-xs font-semibold text-[var(--color-text)]">
+                      {bdtFormatter.format(order.totalPriceBdt)}
+                    </span>
+                    <span className="mt-0.5 block truncate font-mono text-[11px] text-[var(--color-muted)]">
+                      {timeFormatter.format(new Date(order.createdAt))}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
