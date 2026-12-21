@@ -35,10 +35,9 @@ export function getDb(): DbInstance {
 
   const db = drizzle(sqlClient, { schema });
 
-  if (env.NODE_ENV !== "production") {
-    globalThis.__orderSystemSqlClient = sqlClient;
-    globalThis.__orderSystemDrizzleDb = db;
-  }
+  // Reuse the client across warm serverless invocations and dev HMR reloads
+  globalThis.__orderSystemSqlClient = sqlClient;
+  globalThis.__orderSystemDrizzleDb = db;
 
   return db;
 }
